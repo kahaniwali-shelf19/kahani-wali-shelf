@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kahani wali shelf</title>
+<meta name="claude:search" content="An interactive 3D bookshelf for a personal book collection. Drag the shelves sideways to browse spines, click a book to pull it out and spin its cover in 3D. Looks like a wooden shelf against a painted wall. Also known as a virtual library or digital bookshelf.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--wall:#cfe3e8;--wall2:#b4d0d8;--ink:#23323a;--wood:#b9824b;--wood2:#7c4f27;--panel:#fff8ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--wall:#1d2c33;--wall2:#162229;--ink:#e8f0f2;--wood:#8a5c33;--wood2:#573619;--panel:#2b3a41}}
+:root[data-theme="dark"]{--wall:#1d2c33;--wall2:#162229;--ink:#e8f0f2;--wood:#8a5c33;--wood2:#573619;--panel:#2b3a41}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:"Fredoka","Trebuchet MS",sans-serif;color:var(--ink);background:linear-gradient(var(--wall),var(--wall2));padding:24px 0 48px}
+h1{margin:0 20px 4px;font-size:clamp(28px,6vw,44px);font-weight:600}
+.sub{margin:0 20px 28px;opacity:.8}
+.shelf{margin:0 0 34px;perspective:900px}
+.shelf h2{margin:0 20px 6px;font-size:20px;font-weight:600}
+.row{display:flex;align-items:flex-end;gap:3px;overflow-x:auto;padding:14px 28px 0;cursor:grab;scrollbar-width:none;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.row::-webkit-scrollbar{display:none}
+.row.drag{cursor:grabbing}
+.plank{height:22px;margin:0 8px;background:linear-gradient(var(--wood),var(--wood2));border-radius:3px;box-shadow:0 14px 18px -8px rgba(0,0,0,.45)}
+.book{flex:none;border:0;padding:0;color:#fff;font:600 15px "Fredoka","Trebuchet MS",sans-serif;border-radius:3px 3px 1px 1px;display:flex;align-items:center;justify-content:center;transform-origin:50% 100%;transition:transform .25s;box-shadow:inset 3px 0 0 rgba(255,255,255,.22),inset -3px 0 0 rgba(0,0,0,.25);cursor:pointer}
+.book span{writing-mode:vertical-rl;text-shadow:0 1px 2px rgba(0,0,0,.45);max-height:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:6px 0}
+.book:hover,.book:focus-visible{transform:translateY(-14px) rotateZ(-2deg);outline:none}
+.book:focus-visible{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
+.hint{margin:10px 20px 0;font-size:14px;opacity:.7}
+#ov{position:fixed;inset:0;background:rgba(10,18,22,.8);display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;z-index:10;padding:20px}
+#ov.on{display:flex}
+.stage{perspective:1100px;width:260px;height:330px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none}
+.b3d{position:relative;width:220px;height:300px;transform-style:preserve-3d;transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+.b3d.live{transition:none}
+.f{position:absolute;backface-visibility:hidden}
+.front,.back{width:220px;height:300px;border-radius:3px 8px 8px 3px}
+.front{transform:translateZ(18px);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 16px;color:#fff;text-align:center;box-shadow:inset 8px 0 8px -6px rgba(0,0,0,.4)}
+.front .em{font-size:84px;line-height:1.1;margin-top:18px}
+.front b{font-size:22px;line-height:1.15;text-shadow:0 2px 3px rgba(0,0,0,.35)}
+.front i{font-style:normal;font-size:14px;opacity:.9}
+.back{transform:rotateY(180deg) translateZ(18px);padding:24px}
+.sp{width:36px;height:300px;left:92px;transform:rotateY(-90deg) translateZ(110px)}
+.pg{width:36px;height:292px;top:4px;left:92px;transform:rotateY(90deg) translateZ(108px);background:repeating-linear-gradient(90deg,#fffaf0 0 2px,#e3d8c3 2px 3px)}
+.info{max-width:340px;text-align:center;color:#f4f1ea}
+.info h3{margin:0;font-size:22px}
+.info p{margin:6px 0 0;opacity:.85;font-size:15px}
+.x{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px;border:0;border-radius:50%;width:42px;height:42px;font:600 20px "Fredoka",sans-serif;background:var(--panel);color:var(--ink);cursor:pointer}
+@media (prefers-reduced-motion:reduce){.b3d,.book{transition:none}}
+</style>
+</head>
+<body>
+<h1>Kahani wali shelf</h1>
+<p class="sub">Drag a shelf sideways to browse. Tap a book to pull it out.</p>
+<div id="shelves"></div>
+
+<div id="ov" role="dialog" aria-modal="true" aria-label="Book viewer">
+  <button class="x" id="close" aria-label="Close">✕</button>
+  <div class="stage" id="stage"><div class="b3d" id="b3d"></div></div>
+  <div class="info"><h3 id="it"></h3><p id="id"></p><p style="font-size:13px;opacity:.6">Drag the book to spin it.</p></div>
+</div>
+
+<script>
+// ✏️ EDIT THIS LIST: add your own books here.
+// c = spine and cover colour, e = emoji on the cover, w/h = spine width/height in px
+var SHELVES=[
+ {name:"Picture books",books:[
+  {t:"The Sleepy Fox",a:"A. Rao",c:"#d4572f",e:"🦊",w:44,h:210,d:"A fox who cannot fall asleep counts every star in the sky."},
+  {t:"Moon Garden",a:"M. Singh",c:"#3b6ea5",e:"🌙",w:36,h:240,d:"Flowers that only bloom when the moon is out."},
+  {t:"Little Elephant’s Big Day",a:"R. Mehta",c:"#7a5aa6",e:"🐘",w:52,h:200,d:"Little Elephant learns to tie his own shoes."},
+  {t:"Rainy Day Parade",a:"S. Kapoor",c:"#2f8f83",e:"☔",w:40,h:225,d:"Puddles, umbrellas and a very loud frog."},
+  {t:"Bunny’s Bakery",a:"P. Joshi",c:"#d98a1f",e:"🐰",w:48,h:195,d:"Every morning, Bunny bakes something surprising."},
+  {t:"The Tiny Rocket",a:"K. Verma",c:"#c23b57",e:"🚀",w:34,h:250,d:"A rocket the size of a teacup goes to the moon."},
+  {t:"Ocean Friends",a:"D. Sharma",c:"#2a7fa8",e:"🐙",w:46,h:215,d:"An octopus makes friends in eight different ways."},
+  {t:"Sunny the Seed",a:"N. Gupta",c:"#5a9a3c",e:"🌻",w:38,h:230,d:"A small seed has a very big dream."}
+ ]},
+ {name:"More books",books:[
+  {t:"Desert Diaries",a:"T. Bishnoi",c:"#a8662b",e:"🐪",w:56,h:260,d:"Notes from a journey across the Thar."},
+  {t:"Stories at Dusk",a:"V. Pillai",c:"#3d4a7a",e:"🌆",w:62,h:280,d:"Short tales to read when the lights come on."},
+  {t:"The Cook’s Notebook",a:"L. Nair",c:"#9b3d3d",e:"🍲",w:50,h:245,d:"Family recipes with stories attached."},
+  {t:"Mountain Letters",a:"H. Das",c:"#4a7c59",e:"🏔️",w:44,h:270,d:"Letters written from a village above the clouds."},
+  {t:"A Brief History of Birds",a:"G. Iyer",c:"#6b5b95",e:"🐦",w:58,h:255,d:"Where birds came from and where they are going."},
+  {t:"The Night Market",a:"F. Khan",c:"#b5446e",e:"🏮",w:40,h:235,d:"A mystery that unfolds between lantern-lit stalls."},
+  {t:"Poems for Small Hours",a:"J. Menon",c:"#2c6e6a",e:"✨",w:30,h:220,d:"Quiet poems for sleepless nights."}
+ ]}
+];
+var $=function(i){return document.getElementById(i)};
+var host=$("shelves");
+SHELVES.forEach(function(s){
+  var wrap=document.createElement("section");wrap.className="shelf";
+  var h=document.createElement("h2");h.textContent=s.name;wrap.appendChild(h);
+  var row=document.createElement("div");row.className="row";
+  s.books.forEach(function(b){
+    var el=document.createElement("button");el.className="book";
+    el.style.cssText="width:"+b.w+"px;height:"+b.h+"px;background:"+b.c;
+    el.setAttribute("aria-label",b.t+" by "+b.a);
+    el.innerHTML="<span></span>";el.firstChild.textContent=b.t;
+    el.addEventListener("click",function(){if(!moved)openBook(b)});
+    row.appendChild(el);
+  });
+  // drag-to-scroll
+  var down=false,sx=0,sl=0;
+  row.addEventListener("pointerdown",function(e){if(e.pointerType==="touch")return;down=true;moved=false;sx=e.clientX;sl=row.scrollLeft;row.classList.add("drag")});
+  window.addEventListener("pointermove",function(e){if(!down)return;var dx=e.clientX-sx;if(Math.abs(dx)>5)moved=true;row.scrollLeft=sl-dx});
+  window.addEventListener("pointerup",function(){down=false;row.classList.remove("drag");setTimeout(function(){moved=false},0)});
+  wrap.appendChild(row);
+  var p=document.createElement("div");p.className="plank";wrap.appendChild(p);
+  host.appendChild(wrap);
+});
+var moved=false;
+
+// 3D book viewer
+var ov=$("ov"),b3d=$("b3d"),stage=$("stage"),ry=-25,rx=0;
+function setRot(){b3d.style.setProperty("--ry",ry+"deg");b3d.style.setProperty("--rx",rx+"deg")}
+function openBook(b){
+  b3d.className="b3d";
+  b3d.innerHTML='<div class="f front"><span class="em"></span><b></b><i></i></div>'+
+    '<div class="f back"></div><div class="f sp"></div><div class="f pg"></div>';
+  var f=b3d.querySelector(".front");f.style.background="linear-gradient(135deg,"+b.c+",#000a)";
+  f.style.backgroundColor=b.c;
+  f.querySelector(".em").textContent=b.e;f.querySelector("b").textContent=b.t;f.querySelector("i").textContent=b.a;
+  b3d.querySelector(".back").style.background=b.c;
+  b3d.querySelector(".sp").style.background=b.c;
+  $("it").textContent=b.t+" · "+b.a;$("id").textContent=b.d;
+  ry=90;rx=0;setRot();ov.classList.add("on");
+  requestAnimationFrame(function(){requestAnimationFrame(function(){ry=-25;rx=0;setRot()})});
+  $("close").focus();
+}
+function closeBook(){ov.classList.remove("on")}
+$("close").onclick=closeBook;
+ov.addEventListener("click",function(e){if(e.target===ov)closeBook()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")closeBook()});
+var spin=false,px=0,py=0;
+stage.addEventListener("pointerdown",function(e){spin=true;px=e.clientX;py=e.clientY;b3d.classList.add("live");stage.setPointerCapture(e.pointerId)});
+stage.addEventListener("pointermove",function(e){if(!spin)return;ry+=(e.clientX-px)*.7;rx=Math.max(-40,Math.min(40,rx-(e.clientY-py)*.5));px=e.clientX;py=e.clientY;setRot()});
+stage.addEventListener("pointerup",function(){spin=false});
+</script>
+</body>
+</html>
